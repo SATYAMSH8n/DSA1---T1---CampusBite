@@ -1,0 +1,402 @@
+CAMPUSBITE - PERSON 1 COMPLETE SOURCE CODE
+M1: Hashing | M2: Recursion and Memoisation
+
+
+==============================================================================
+FILE: m1-hashing/BruteForce.java
+==============================================================================
+
+import java.util.HashSet;
+import java.util.Set;
+
+public class BruteForce {
+    public static class Result {
+        public int repeats;
+        public int distinct;
+        public Integer firstRepeat;
+
+        Result(int repeats, int distinct, Integer firstRepeat) {
+            this.repeats = repeats;
+            this.distinct = distinct;
+            this.firstRepeat = firstRepeat;
+        }
+
+        @Override
+        public String toString() {
+            return "repeats = " + repeats
+                    + "\ndistinct = " + distinct
+                    + "\nfirst repeat = " + firstRepeat;
+        }
+    }
+
+    public static Result analyze(int[] ids) {
+        int repeats = 0;
+        Integer firstRepeat = null;
+
+        for (int i = 0; i < ids.length; i++) {
+            boolean seenBefore = false;
+
+            for (int j = 0; j < i; j++) {
+                if (ids[i] == ids[j]) {
+                    seenBefore = true;
+                    break;
+                }
+            }
+
+            if (seenBefore) {
+                repeats++;
+                if (firstRepeat == null) {
+                    firstRepeat = ids[i];
+                }
+            }
+        }
+
+        Set<Integer> unique = new HashSet<>();
+        for (int id : ids) {
+            unique.add(id);
+        }
+
+        return new Result(repeats, unique.size(), firstRepeat);
+    }
+}
+
+
+==============================================================================
+FILE: m1-hashing/Efficient.java
+==============================================================================
+
+import java.util.HashMap;
+import java.util.Map;
+
+public class Efficient {
+    public static class Result {
+        public int repeats;
+        public int distinct;
+        public Integer firstRepeat;
+
+        Result(int repeats, int distinct, Integer firstRepeat) {
+            this.repeats = repeats;
+            this.distinct = distinct;
+            this.firstRepeat = firstRepeat;
+        }
+
+        @Override
+        public String toString() {
+            return "repeats = " + repeats
+                    + "\ndistinct = " + distinct
+                    + "\nfirst repeat = " + firstRepeat;
+        }
+    }
+
+    // HashMap avoids allocating a counting array based on transaction IDs.
+    public static Result analyze(int[] ids) {
+        Map<Integer, Integer> counts = new HashMap<>();
+        int repeats = 0;
+        Integer firstRepeat = null;
+
+        for (int id : ids) {
+            int oldCount = counts.containsKey(id) ? counts.get(id) : 0;
+
+            if (oldCount == 1 && firstRepeat == null) {
+                firstRepeat = id;
+            }
+            if (oldCount >= 1) {
+                repeats++;
+            }
+
+            counts.put(id, oldCount + 1);
+        }
+
+        return new Result(repeats, counts.size(), firstRepeat);
+    }
+}
+
+
+==============================================================================
+FILE: m1-hashing/Test.java
+==============================================================================
+
+public class Test {
+    private static void check(String name, int[] input,
+                              int expectedRepeats, int expectedDistinct,
+                              Integer expectedFirstRepeat) {
+        BruteForce.Result brute = BruteForce.analyze(input);
+        Efficient.Result fast = Efficient.analyze(input);
+
+        boolean passed =
+                brute.repeats == expectedRepeats
+                && brute.distinct == expectedDistinct
+                && equal(brute.firstRepeat, expectedFirstRepeat)
+                && fast.repeats == expectedRepeats
+                && fast.distinct == expectedDistinct
+                && equal(fast.firstRepeat, expectedFirstRepeat);
+
+        System.out.println((passed ? "PASS: " : "FAIL: ") + name);
+        if (!passed) {
+            System.out.println("Brute force:\n" + brute);
+            System.out.println("Efficient:\n" + fast);
+        }
+    }
+
+    private static boolean equal(Integer a, Integer b) {
+        return a == null ? b == null : a.equals(b);
+    }
+
+    public static void main(String[] args) {
+        check("Provided example",
+                new int[]{501, 502, 503, 502, 504, 501, 505, 502},
+                3, 5, 502);
+        check("Empty input", new int[]{}, 0, 0, null);
+        check("Single transaction", new int[]{501}, 0, 1, null);
+        check("No duplicates", new int[]{1, 2, 3}, 0, 3, null);
+        check("All identical", new int[]{7, 7, 7}, 2, 1, 7);
+        check("Multiple repeated IDs", new int[]{4, 5, 4, 6, 5}, 2, 3, 4);
+        check("Negative IDs supported", new int[]{-1, 2, -1}, 1, 2, -1);
+    }
+}
+
+
+==============================================================================
+FILE: m1-hashing/Main.java
+==============================================================================
+
+public class Main {
+    public static void main(String[] args) {
+        int[] transactionIds = {501, 502, 503, 502, 504, 501, 505, 502};
+
+        System.out.println("M1 - Brute Force");
+        System.out.println(BruteForce.analyze(transactionIds));
+
+        System.out.println("\nM1 - Efficient Hashing");
+        System.out.println(Efficient.analyze(transactionIds));
+    }
+}
+
+
+==============================================================================
+FILE: m2-recursion/BruteForce.java
+==============================================================================
+
+public class BruteForce {
+    public static class Result {
+        public int bestTotal;
+        public String selectedItems;
+
+        Result(int bestTotal, String selectedItems) {
+            this.bestTotal = bestTotal;
+            this.selectedItems = selectedItems;
+        }
+
+        @Override
+        public String toString() {
+            return "Selected items: " + selectedItems
+                    + "\nTotal price: Rs " + bestTotal;
+        }
+    }
+
+    private static int best;
+    private static String bestSelection;
+
+    public static Result findBest(int[] prices, String[] names, int budget) {
+        if (prices == null || names == null || prices.length != names.length
+                || budget < 0) {
+            throw new IllegalArgumentException("Invalid input");
+        }
+
+        best = 0;
+        bestSelection = "None";
+        search(prices, names, budget, 0, 0, new StringBuilder());
+        return new Result(best, bestSelection);
+    }
+
+    private static void search(int[] prices, String[] names, int budget,
+                               int index, int total, StringBuilder chosen) {
+        if (total > budget) {
+            return;
+        }
+
+        if (total > best) {
+            best = total;
+            bestSelection = chosen.length() == 0
+                    ? "None" : chosen.toString();
+        }
+
+        if (index == prices.length) {
+            return;
+        }
+
+        // Choice 1: include this item.
+        int oldLength = chosen.length();
+        if (chosen.length() > 0) {
+            chosen.append(", ");
+        }
+        chosen.append(names[index]);
+        search(prices, names, budget, index + 1,
+                total + prices[index], chosen);
+        chosen.setLength(oldLength);
+
+        // Choice 2: skip this item.
+        search(prices, names, budget, index + 1, total, chosen);
+    }
+}
+
+
+==============================================================================
+FILE: m2-recursion/Efficient.java
+==============================================================================
+
+public class Efficient {
+    public static class Result {
+        public int bestTotal;
+        public String selectedItems;
+
+        Result(int bestTotal, String selectedItems) {
+            this.bestTotal = bestTotal;
+            this.selectedItems = selectedItems;
+        }
+
+        @Override
+        public String toString() {
+            return "Selected items: " + selectedItems
+                    + "\nTotal price: Rs " + bestTotal;
+        }
+    }
+
+    private static int[][] memo;
+    private static boolean[][] computed;
+
+    public static Result findBest(int[] prices, String[] names, int budget) {
+        if (prices == null || names == null || prices.length != names.length
+                || budget < 0) {
+            throw new IllegalArgumentException("Invalid input");
+        }
+        for (int price : prices) {
+            if (price < 0) {
+                throw new IllegalArgumentException("Prices cannot be negative");
+            }
+        }
+
+        memo = new int[prices.length + 1][budget + 1];
+        computed = new boolean[prices.length + 1][budget + 1];
+
+        int best = solve(prices, 0, budget);
+        StringBuilder selected = new StringBuilder();
+        reconstruct(prices, names, 0, budget, selected);
+
+        return new Result(best,
+                selected.length() == 0 ? "None" : selected.toString());
+    }
+
+    // Returns the maximum amount achievable from index onward.
+    private static int solve(int[] prices, int index, int remaining) {
+        if (index == prices.length) {
+            return 0;
+        }
+        if (computed[index][remaining]) {
+            return memo[index][remaining];
+        }
+
+        int skip = solve(prices, index + 1, remaining);
+        int take = 0;
+
+        if (prices[index] <= remaining) {
+            take = prices[index]
+                    + solve(prices, index + 1, remaining - prices[index]);
+        }
+
+        memo[index][remaining] = Math.max(skip, take);
+        computed[index][remaining] = true;
+        return memo[index][remaining];
+    }
+
+    private static void reconstruct(int[] prices, String[] names,
+                                    int index, int remaining,
+                                    StringBuilder selected) {
+        if (index == prices.length) {
+            return;
+        }
+
+        int skip = solve(prices, index + 1, remaining);
+        int take = -1;
+
+        if (prices[index] <= remaining) {
+            take = prices[index]
+                    + solve(prices, index + 1, remaining - prices[index]);
+        }
+
+        // Prefer taking an item when it preserves an optimal total.
+        if (take >= 0 && take >= skip
+                && take == solve(prices, index, remaining)) {
+            if (selected.length() > 0) {
+                selected.append(", ");
+            }
+            selected.append(names[index]);
+            reconstruct(prices, names, index + 1,
+                    remaining - prices[index], selected);
+        } else {
+            reconstruct(prices, names, index + 1, remaining, selected);
+        }
+    }
+}
+
+
+==============================================================================
+FILE: m2-recursion/Test.java
+==============================================================================
+
+public class Test {
+    private static void check(String name, int[] prices, String[] names,
+                              int budget, int expected) {
+        BruteForce.Result brute = BruteForce.findBest(prices, names, budget);
+        Efficient.Result fast = Efficient.findBest(prices, names, budget);
+
+        boolean passed = brute.bestTotal == expected
+                && fast.bestTotal == expected;
+
+        System.out.println((passed ? "PASS: " : "FAIL: ") + name
+                + " | expected Rs " + expected
+                + " | brute Rs " + brute.bestTotal
+                + " | efficient Rs " + fast.bestTotal);
+
+        if (!passed) {
+            System.out.println("Brute: " + brute);
+            System.out.println("Efficient: " + fast);
+        }
+    }
+
+    public static void main(String[] args) {
+        check("Provided example",
+                new int[]{60, 45, 30, 80, 25},
+                new String[]{"Meal A", "Meal B", "Meal C", "Meal D", "Meal E"},
+                150, 150);
+
+        check("Empty prices", new int[]{}, new String[]{}, 150, 0);
+        check("Zero budget", new int[]{10, 20}, new String[]{"A", "B"}, 0, 0);
+        check("No item fits", new int[]{50, 60}, new String[]{"A", "B"}, 20, 0);
+        check("Exact budget", new int[]{40, 60}, new String[]{"A", "B"}, 100, 100);
+        check("Best below budget", new int[]{40, 50, 70},
+                new String[]{"A", "B", "C"}, 100, 90);
+        check("Single item", new int[]{35}, new String[]{"Snack"}, 40, 35);
+        check("Multiple combinations", new int[]{20, 30, 40, 50},
+                new String[]{"A", "B", "C", "D"}, 70, 70);
+    }
+}
+
+
+==============================================================================
+FILE: m2-recursion/Main.java
+==============================================================================
+
+public class Main {
+    public static void main(String[] args) {
+        int[] prices = {60, 45, 30, 80, 25};
+        String[] names = {"Meal A", "Meal B", "Meal C", "Meal D", "Meal E"};
+        int budget = 150;
+
+        System.out.println("M2 - Brute Force");
+        System.out.println(BruteForce.findBest(prices, names, budget));
+
+        System.out.println("\nM2 - Recursion with Memoisation");
+        System.out.println(Efficient.findBest(prices, names, budget));
+    }
+}
